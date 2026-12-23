@@ -23,11 +23,12 @@ typedef struct {
     int64_t file_ms;         /* the bookmark's place in that file; -1 unknown */
     int64_t elapsed_ms;      /* since the recording began; -1 unknown */
     int start_known;         /* 0: the recording ran before the mod started, the times are lower bounds */
-    int have_start;          /* rec_tm is set */
-    struct tm rec_tm;        /* local time the recording began */
+    int air;                 /* BM_REC_*: the O4 air unit recording, by DJI's camera status */
+    int air_have_start;      /* air_tm is set */
+    struct tm air_tm;        /* local time by which the air unit's file had begun */
 } bm_entry;
 
-#define BM_CSV_HEADER "date,time,utc_offset,number,goggles_recording,goggles_file,file_offset,bookmarked_at,airunit_began_by,note\r\n"
+#define BM_CSV_HEADER "date,time,utc_offset,number,goggles_recording,goggles_file,file_offset,bookmarked_at,airunit_recording,airunit_began_by,note\r\n"
 
 /* "HH:MM:SS", or "" for an unknown (negative) time */
 static inline void bm_hms(int64_t ms, char *out, size_t n) {
@@ -50,20 +51,33 @@ static inline const char *bm_basename(const char *path) {
     return b ? b + 1 : path;
 }
 
-/* The O4 air unit names a file after the time its recording began, by the goggles' clock. It
- * usually starts a few seconds before the goggles (seen: 1 to 7 s), so its file began at or before
- * the goggles' recording did: "YYYY-MM-DD HH:MM:SS", or "" without a start. The goggles cannot
- * read the air unit's name; tools/match_airunit.py finds the exact file from the bookmark's time. */
+/* The O4 air unit names a file after the time its recording began, by the goggles' clock. The
+ * goggles cannot read that name, only that the air unit records: its file began at or before the
+ * time the mod first saw it recording (rec.c), "YYYY-MM-DD HH:MM:SS", or "" without a start.
+ * tools/match_airunit.py finds the exact file from the bookmark's time. */
 static inline void bm_air_began_by(const bm_entry *e, const char *fmt, char *out, size_t n) {
-    if (!e->have_start || e->rec != BM_REC_YES) { if (n) out[0] = 0; return; }
-    if (!strftime(out, n, fmt, &e->rec_tm) && n) out[0] = 0;
+    if (!e->air_have_start || e->air == BM_REC_NO) { if (n) out[0] = 0; return; }
+    if (!strftime(out, n, fmt, &e->air_tm) && n) out[0] = 0;
+}
+
+static inline const char *bm_yes_no(int rec) {
+    return rec == BM_REC_YES ? "yes" : rec == BM_REC_NO ? "no" : "unknown";
+}
+
+/* A bookmark points into a video when either records: the goggles (with their file found) or the
+ * air unit (its file is found on a PC). Otherwise it is a test. */
+static inline int bm_points(const bm_entry *e) {
+    return (e->rec == BM_REC_YES && e->file[0]) || e->air == BM_REC_YES;
 }
 
 static inline const char *bm_note(const bm_entry *e) {
+    if (e->rec == BM_REC_NO && e->air == BM_REC_YES) return "only the air unit recording";
+    if (e->rec == BM_REC_NO && e->air == BM_REC_NO) return "nothing recording";
     if (e->rec == BM_REC_UNKNOWN) return "recording state unknown";
     if (e->rec == BM_REC_NO) return "goggles not recording";
     if (!e->file[0]) return "file not found";
     if (!e->start_known) return "recording began before the mod started: times are at least these";
+    if (e->air == BM_REC_YES && !e->air_have_start) return "air unit recording began before the mod started";
     return "";
 }
 
@@ -97,23 +111,34 @@ static inline int bm_csv_row(const bm_entry *e, char *out, size_t n) {
     bm_air_began_by(e, "%Y-%m-%d %H:%M:%S", air, sizeof air);
     bm_csv_field(file, sizeof file, rec ? e->file : "");
     bm_csv_field(note, sizeof note, bm_note(e));
-    return snprintf(out, n, "%s,%s,%s,%d,%s,%s,%s,%s,%s,%s\r\n", date, tod, off, e->number,
-                    e->rec == BM_REC_YES ? "yes" : e->rec == BM_REC_NO ? "no" : "unknown", file, fo, el, air, note);
+    return snprintf(out, n, "%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s\r\n", date, tod, off, e->number,
+                    bm_yes_no(e->rec), file, fo, el, bm_yes_no(e->air), air, note);
+}
+
+/* "; air unit file began at or before 18:13:39", "; air unit recording", "; air unit not
+ * recording", or "" when its state is unknown */
+static inline void bm_air_text(const bm_entry *e, char *out, size_t n) {
+    char t[16];
+    bm_air_began_by(e, "%H:%M:%S", t, sizeof t);
+    if (t[0]) snprintf(out, n, "; air unit file began at or before %s", t);
+    else snprintf(out, n, "%s", e->air == BM_REC_YES ? "; air unit recording"
+                                : e->air == BM_REC_NO ? "; air unit not recording" : "");
 }
 
 static inline int bm_text_line(const bm_entry *e, char *out, size_t n) {
-    char when[32], fo[32], el[32], air[40];
+    char when[32], fo[32], el[32], air[64];
     strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &e->tm);
+    bm_air_text(e, air, sizeof air);
     if (e->rec != BM_REC_YES || !e->file[0]) {
-        const char *why = e->rec == BM_REC_YES ? "recording, file not found" : bm_note(e);
-        return snprintf(out, n, "%s  #%d  %s\r\n", when, e->number, why);
+        const char *why = e->rec == BM_REC_YES ? "goggles recording, file not found"
+                        : e->rec == BM_REC_NO ? "goggles not recording" : "goggles' recording state unknown";
+        return snprintf(out, n, "%s  #%d  %s%s\r\n", when, e->number, why, air);
     }
     bm_hms(e->file_ms, fo, sizeof fo);
     bm_hms(e->elapsed_ms, el, sizeof el);
-    bm_air_began_by(e, "%H:%M:%S", air, sizeof air);
     const char *approx = e->start_known ? "" : "at least ";
-    return snprintf(out, n, "%s  #%d  %s @ %s%s  (recording %s%s%s%s)\r\n", when, e->number, bm_basename(e->file),
-                    approx, fo, approx, el, air[0] ? "; air unit file began at or before " : "", air);
+    return snprintf(out, n, "%s  #%d  %s @ %s%s  (recording %s%s%s)\r\n", when, e->number, bm_basename(e->file),
+                    approx, fo, approx, el, air);
 }
 
 /* The card's second line: "#3  DJI_0042.MOV  03:25" */
@@ -123,16 +148,17 @@ static inline void bm_card_line(const bm_entry *e, char *out, size_t n) {
         bm_short_time(e->file_ms, t, sizeof t);
         snprintf(out, n, "#%d  %s  %s", e->number, bm_basename(e->file), t);
     } else
-        snprintf(out, n, "#%d  %s", e->number, e->rec == BM_REC_YES ? "file not found"
-                 : e->rec == BM_REC_NO ? "not recording: no video to mark" : bm_note(e));
+        snprintf(out, n, "#%d  %s", e->number, e->air == BM_REC_YES ? "air unit recording"
+                 : e->rec == BM_REC_YES ? "file not found"
+                 : e->rec == BM_REC_NO ? "not recording: no video to mark" : "recording state unknown");
 }
 
-/* The card's title, and whether the bookmark points into a video: a bookmark without one (the
- * goggles not recording, their recorder unknown, its file not found) is saved, but reads as a
- * test or a warning, not as a mark to find later */
+/* The card's title, and whether the bookmark points into a video: a bookmark without one
+ * (nothing recording, the recorder unknown, its file not found) is saved, but reads as a test or
+ * a warning, not as a mark to find later */
 static inline const char *bm_card_title(const bm_entry *e, int *points) {
-    *points = e->rec == BM_REC_YES && e->file[0];
-    return e->rec == BM_REC_NO ? "Test bookmark" : "Bookmark saved";
+    *points = bm_points(e);
+    return e->rec == BM_REC_NO && e->air != BM_REC_YES ? "Test bookmark" : "Bookmark saved";
 }
 
 #endif

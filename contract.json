@@ -21,6 +21,13 @@
     "poll_ms": 250,
     "scan_ms": 1000
   },
+  "bm_air": {
+    "$comment": "The O4 air unit's recording, only read: libapp_util.so's CameraManager keeps the air unit camera's status as DJI's UI receives it, and getCameraRecordState() returns its 2-bit record state from the instance DJI made (never made by us). DJI's own checkIsRecording() reads the same field and logs recording_min..recording_max as \"start or starting\" and the rest as \"idle or stopping\" (Goggles 3, firmware 01.00.1600).",
+    "sym_instance": "_ZN13CameraManager9mInstanceE",
+    "sym_state": "_ZN13CameraManager20getCameraRecordStateEv",
+    "recording_min": 1,
+    "recording_max": 2
+  },
   "bm_input": {
     "$comment": "Button gestures: the longest gap between the presses of a double or triple press (and the longest such press), and how often the input devices are looked for again while one is missing.",
     "window_ms": 500,

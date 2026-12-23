@@ -23,6 +23,11 @@
 #define TG_BM_REC_POLL_MS 250
 #define TG_BM_REC_SCAN_MS 1000
 
+#define TG_BM_AIR_SYM_INSTANCE "_ZN13CameraManager9mInstanceE"
+#define TG_BM_AIR_SYM_STATE "_ZN13CameraManager20getCameraRecordStateEv"
+#define TG_BM_AIR_RECORDING_MIN 1
+#define TG_BM_AIR_RECORDING_MAX 2
+
 #define TG_BM_INPUT_WINDOW_MS 500
 #define TG_BM_INPUT_RESCAN_MS 2000
 

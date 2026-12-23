@@ -1,6 +1,7 @@
 /*
  * Bookmark Recording — a button gesture writes a bookmark of the moment to the SD card: the
- * date and time, the goggles' recording and the place in it, and when the O4 air unit's file had begun by.
+ * date and time, the goggles' recording and the place in it, whether the O4 air unit records and
+ * when its file had begun by. It works with either recording, or both.
  *
  * Three threads of ours, none of DJI's: input.c reads the buttons, the worker here polls the
  * recorder and does every file write, sound and card. Nothing is hooked: the mod only reads
@@ -181,13 +182,15 @@ static void bookmark(int64_t from) {
     char sd[200];
     const int have_sd = sd_find(sd, sizeof sd) == 0;
     rec_locate(have_sd ? sd : NULL, from, now, &e);
-    if (e.rec == BM_REC_NO && !s.when_idle) { failed(&s, 0, "Goggles not recording", now); return; }
-    if (!have_sd) { failed(&s, e.rec != BM_REC_NO, "No SD card", now); return; }
+    /* in flight when either records: the small dot, not the card, is shown then */
+    const int recording = e.rec != BM_REC_NO || e.air == BM_REC_YES;
+    if (!recording && !s.when_idle) { failed(&s, 0, "Nothing recording", now); return; }
+    if (!have_sd) { failed(&s, recording, "No SD card", now); return; }
     const int r = writer_append(sd, &e);
     if (r < 0) {
         char why[96];
         snprintf(why, sizeof why, "SD card: %s", strerror(-r));
-        failed(&s, e.rec != BM_REC_NO, why, now);
+        failed(&s, recording, why, now);
         return;
     }
     char line[192];
@@ -196,8 +199,8 @@ static void bookmark(int64_t from) {
     if (s.sound != BM_SOUND_OFF) fb_sound(s.sound, 1);
     int points;
     const char *title = bm_card_title(&e, &points);
-    message(&s, e.rec != BM_REC_NO, points ? BM_CARD_OK : BM_CARD_WARN, title, line,
-            e.rec == BM_REC_NO ? TG_BM_CARD_TEST_SHOW_MS : TG_BM_CARD_SHOW_MS, now);   /* a test is read longer */
+    message(&s, recording, points ? BM_CARD_OK : BM_CARD_WARN, title, line,
+            recording ? TG_BM_CARD_SHOW_MS : TG_BM_CARD_TEST_SHOW_MS, now);   /* a test is read longer */
     snprintf(g_last, sizeof g_last, "Last: %s", line);
     g_last_ok = 1;
     g_saved++;

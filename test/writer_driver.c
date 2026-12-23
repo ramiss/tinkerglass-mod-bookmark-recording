@@ -34,12 +34,13 @@ int main(void) {
             const time_t t = 1797948197; /* 2026-12-22 14:03:17 UTC */
             gmtime_r(&t, &e.tm);
             e.rec = !strcmp(rec, "yes") ? BM_REC_YES : BM_REC_NO;
+            e.air = BM_REC_UNKNOWN;
             if (e.rec == BM_REC_YES) {
                 snprintf(e.file, sizeof e.file, "DCIM/100MEDIA/DJI_0042.MOV");
                 e.file_ms = e.elapsed_ms = 205000;
-                e.start_known = e.have_start = 1;
+                e.start_known = e.air_have_start = 1;
                 const time_t s = t - 205;
-                gmtime_r(&s, &e.rec_tm);
+                gmtime_r(&s, &e.air_tm);
             }
             const int r = writer_append(root, &e);
             if (r) printf("error %d\n", r);

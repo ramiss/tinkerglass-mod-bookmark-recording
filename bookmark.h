@@ -31,7 +31,7 @@ void bm_request(int64_t from);
 void rec_start(void);
 int rec_available(void);                         /* its symbols were found */
 void rec_step(const char *sd_root, int64_t now);
-/* The recording at monotonic time `at`: e->rec, file, file_ms, elapsed_ms, start_known, rec_tm */
+/* The recordings at monotonic time `at`: e->rec, file, file_ms, elapsed_ms, start_known; e->air, air_tm */
 void rec_locate(const char *sd_root, int64_t at, int64_t now, bm_entry *e);
 
 /* sdcard.c: the mounted, writable card's root. 0 found. */

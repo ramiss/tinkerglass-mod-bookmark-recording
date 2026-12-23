@@ -1,5 +1,6 @@
 /*
- * rec — DJI's recorder, only read: RecordManager's state and the files it writes to DCIM.
+ * rec — DJI's recorder, only read: RecordManager's state and the files it writes to DCIM, and
+ * whether the O4 air unit records (CameraManager's record state, as DJI's UI received it).
  *
  * As mods/analog/record.c does, the instance is the one DJI made (RecordManager::mInstance); the
  * mod never makes one, starts or stops anything. Without the symbols (another firmware) the
@@ -29,6 +30,15 @@ static int64_t g_next_scan, g_next_try, g_give_up;
 static int64_t g_began_for = -1;             /* the g_rs.start g_began belongs to */
 static time_t g_began;
 
+/* the air unit: its state as last seen, since when (monotonic), and whether that start was seen */
+static void **g_air_instance;
+static int (*g_air_state)(void *);
+static int64_t g_air_next_try, g_air_give_up;
+static int g_air_seen, g_air_rec, g_air_start_known;
+static int64_t g_air_start, g_air_stop = -1;
+static int64_t g_air_began_for = -1;
+static time_t g_air_began;
+
 /* The UI library may load after tg_mod_init (the N3 dlopens it), and tg_sym keeps no misses: the
  * worker looks again every few seconds, and says so once after a minute without it. */
 static int resolve(int64_t now) {
@@ -49,10 +59,49 @@ static int resolve(int64_t now) {
     return 0;
 }
 
+/* the same for DJI's camera status; without it the air unit's recording is "unknown" */
+static int air_resolve(int64_t now) {
+    if (g_air_instance) return 1;
+    if (now < g_air_next_try) return 0;
+    g_air_next_try = now + 5000;
+    void **inst = (void **)tg_sym(TG_BM_AIR_SYM_INSTANCE);
+    *(void **)&g_air_state = tg_sym(TG_BM_AIR_SYM_STATE);
+    if (inst && g_air_state) {
+        g_air_instance = inst;
+        TG_LOG(H, TG_INFO, "DJI's camera status found: the air unit's recording is followed");
+        return 1;
+    }
+    if (g_air_give_up && now >= g_air_give_up) {
+        TG_LOG(H, TG_WARN, "DJI's camera status not found: the air unit's recording is not known");
+        g_air_give_up = 0;
+    }
+    return 0;
+}
+
+static void air_step(int64_t now) {
+    void *cm = air_resolve(now) ? *g_air_instance : NULL;
+    if (!cm) return;                         /* DJI has not made it yet */
+    const int st = g_air_state(cm);
+    const int rec = st >= TG_BM_AIR_RECORDING_MIN && st <= TG_BM_AIR_RECORDING_MAX;
+    if (g_air_seen && rec == g_air_rec) return;
+    if (!g_air_seen) {                       /* recording already: when it began is not known */
+        g_air_seen = 1;
+        g_air_start_known = !rec;
+        g_air_start = now;
+    } else if (rec) {
+        g_air_start = now;
+        g_air_start_known = 1;
+    } else
+        g_air_stop = now;
+    g_air_rec = rec;
+    TG_LOG(H, TG_INFO, "air unit %s (camera record state %d)", rec ? "recording" : "not recording", st);
+}
+
 void rec_start(void) {
     const int64_t now = bm_now_ms();
-    g_give_up = now + 60000;
+    g_give_up = g_air_give_up = now + 60000;
     resolve(now);
+    air_resolve(now);
 }
 
 int rec_available(void) { return g_instance != NULL; }
@@ -107,6 +156,7 @@ static void newest(const char *sd_root, time_t since, char *out, size_t n) {
 }
 
 void rec_step(const char *sd_root, int64_t now) {
+    air_step(now);
     void *rm = resolve(now) ? *g_instance : NULL;
     if (!rm) return;                         /* DJI has not made it yet */
     rs_poll(&g_rs, g_state(rm), now);
@@ -121,10 +171,31 @@ void rec_step(const char *sd_root, int64_t now) {
     rs_file_seen(&g_rs, name, now, TG_BM_REC_SCAN_MS);
 }
 
+/* Wall time of monotonic `t`, in whole seconds: rounded (the goggles' start, kept as before) or
+ * down (the air unit's, so its file's name is at or before it) */
+static time_t wall_of(int64_t t, int64_t now, int down) {
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    const int64_t wall_ms = (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000 - (now - t);
+    return (time_t)(down ? wall_ms / 1000 : (wall_ms + 500) / 1000);
+}
+
 void rec_locate(const char *sd_root, int64_t at, int64_t now, bm_entry *e) {
-    if (!g_instance || !*g_instance) { e->rec = BM_REC_UNKNOWN; return; }
     g_next_scan = 0;                         /* a fresh look: the file may have just appeared */
     rec_step(sd_root, now);
+    /* The air unit: recording at the press, or stopped while the gesture was held. Its file began
+     * at or before the moment its recording was first seen; the time is worked out once per
+     * recording, so bookmarks in one recording agree. */
+    e->air = !g_air_seen ? BM_REC_UNKNOWN : g_air_rec || g_air_stop >= at ? BM_REC_YES : BM_REC_NO;
+    if (e->air == BM_REC_YES && g_air_start_known) {
+        if (g_air_began_for != g_air_start) {
+            g_air_began = wall_of(g_air_start, now, 1);
+            g_air_began_for = g_air_start;
+        }
+        localtime_r(&g_air_began, &e->air_tm);
+        e->air_have_start = 1;
+    }
+    if (!g_instance || !*g_instance) { e->rec = BM_REC_UNKNOWN; return; }
     const char *name;
     int64_t file_ms, elapsed_ms;
     if (!rs_locate(&g_rs, at, &name, &file_ms, &elapsed_ms)) { e->rec = BM_REC_NO; return; }
@@ -133,15 +204,13 @@ void rec_locate(const char *sd_root, int64_t at, int64_t now, bm_entry *e) {
     e->file_ms = file_ms;
     e->elapsed_ms = elapsed_ms;
     e->start_known = g_rs.start_known;
-    e->have_start = g_rs.start_known;
-    /* The start's wall time is worked out once per recording: done at each bookmark, the
-     * rounding of "now minus elapsed" moved airunit_began_by by a second between bookmarks. */
+    if (!g_rs.start_known || e->air != BM_REC_UNKNOWN) return;
+    /* Without DJI's camera status, the goggles' own start stands in: the air unit usually starts
+     * a few seconds before them (seen: 1 to 7 s). Worked out once per recording, as above. */
     if (g_began_for != g_rs.start) {
-        struct timespec ts;
-        clock_gettime(CLOCK_REALTIME, &ts);
-        const int64_t wall_ms = (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
-        g_began = (time_t)((wall_ms - (now - g_rs.start) + 500) / 1000);
+        g_began = wall_of(g_rs.start, now, 0);
         g_began_for = g_rs.start;
     }
-    localtime_r(&g_began, &e->rec_tm);
+    localtime_r(&g_began, &e->air_tm);
+    e->air_have_start = 1;
 }

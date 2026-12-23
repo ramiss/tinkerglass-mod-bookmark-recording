@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "sdk": "^1.6.0",
   "summary": "Hold Back to bookmark the moment: the date, time, recording and place in it go to a file on the SD card.",
-  "description": "Mark a moment while you fly, find it after: hold Back for 2 seconds (or another gesture of your choice) and the mod writes a bookmark to bookmarks.csv and bookmarks.txt at the root of the goggles' SD card: the date and time, the goggles' recording (DCIM/100MEDIA/DJI_0042.MOV) and the place in it (03:25), the time since the recording began, and the time by which the O4 air unit's file had begun. A double beep (or a click) and a small green dot beside DJI's REC dot confirm it, or a short card when not recording. Bookmarks are numbered and also work while the goggles do not record. tools/match_airunit.py in the repository matches them to the air unit's files on a PC.",
+  "description": "Mark a moment while you fly, find it after: hold Back for 2 seconds (or another gesture of your choice) and the mod writes a bookmark to bookmarks.csv and bookmarks.txt at the root of the goggles' SD card: the date and time, the goggles' recording (DCIM/100MEDIA/DJI_0042.MOV) and the place in it (03:25), the time since the recording began, whether the O4 air unit records and the time by which its file had begun. It works when the goggles record, when only the air unit records, or both. A double beep (or a click) and a small green dot beside DJI's REC dot confirm it, or a short card when nothing records. Bookmarks are numbered, and with nothing recording they are saved as tests. tools/match_airunit.py in the repository matches them to the air unit's files on a PC.",
   "authors": [{ "name": "RichardFPV", "github": "https://github.com/ramiss" }],
   "license": "AGPL-3.0-or-later",
   "links": {
@@ -19,7 +19,7 @@
   "default": false,
   "capabilities": [
     "reads the goggles' buttons beside the stock UI (takes none of them away)",
-    "reads DJI's recorder state and the names of its recordings in DCIM",
+    "reads DJI's recorder state, the names of its recordings in DCIM, and whether the air unit records",
     "writes bookmarks.csv and bookmarks.txt at the root of the SD card",
     "plays a click or a beep through DJI's buzzer and shows a short card or a small dot on the screen"
   ],
@@ -60,10 +60,10 @@
     },
     "when_idle": {
       "type": "bool",
-      "label": "Bookmark when not recording",
+      "label": "Bookmark when nothing records",
       "default": true,
       "live": true,
-      "help": "Also write the date and time while the goggles do not record, e.g. when only the air unit records."
+      "help": "Also save a bookmark while neither the goggles nor the air unit record, as a test. A bookmark is always saved while either records."
     },
     "sound": {
       "type": "enum",
@@ -79,7 +79,7 @@
       "default": "Green dot",
       "options": ["Green dot", "Card", "Card when not recording", "Off"],
       "live": true,
-      "help": "Green dot: while recording, a small dot and the word Bookmark flash just above DJI's red REC dot and clock (amber: saved without a file to point to; red: \"Not saved\"); when not recording, the card. Card: a card for 1.5 s (a test bookmark's for 3 s) with the bookmark's number, file and place. Card when not recording: nothing while recording. Anything on screen is captured in the Goggles recording. Not shown while another mod's overlay is on the screen (e.g. Analog's reception HUD)."
+      "help": "Green dot: while the goggles or the air unit record, a small dot and the word Bookmark flash just above DJI's red REC dot and clock (amber: saved without a file to point to; red: \"Not saved\"); when nothing records, the card. Card: a card for 1.5 s (a test bookmark's for 3 s) with the bookmark's number, file and place. Card when not recording: nothing while anything records. Anything on screen is captured in the Goggles recording. Not shown while another mod's overlay is on the screen (e.g. Analog's reception HUD)."
     },
     "flash_pos": {
       "type": "enum",
