@@ -6,9 +6,11 @@ If you're like a lot of pilots, you auto record on every arm, do something cool,
 
 Well search no more. This mod allows you to press a quick button combo of your choice (long press back by default) and an entry will be added to a text and csv file on the root of your goggles 3 SDCard.  The entry will include the currently recording file name on the goggles, along with the date, time and recording timestamp (in seconds).  It works whether you record on the goggles, only on the air unit, or both: the mod also notes whether the air unit is recording. Because the goggles do not know the exact recording start time on the air unit, and because the air unit file name is made up of that start time, a best guess of “at or before xx:xx:xx” is listed to help you find the file.
 
-A popup will appear on your OSD when the bookmark is taken (defaults to a small green dot and the word Bookmark above the recording status) or you could choose a larger banner.  Oh and you can also choose to enable a beep when the bookmark is taken and disable the popup.
+A popup will appear on your OSD when the bookmark is taken (defaults to a small green dot and the word Bookmark above the recording status) or you could choose a larger banner.  Oh and you can also choose to enable a beep when the bookmark is taken and disable the popup.  
+  
+The mod also has a bookmark viewer so you can see all of the entries in the goggles.  At this time there is no safe way to auto play the media starting at the bookmarked location, but I'm lobbying for that with the Tinkerglass devs.
 
-You can also take a bookmark while nothing is recording, as a test.
+For testing you can trigger a bookmark while nothing is recording.
 
 ![A bookmark in the goggles' recording, and the bookmark files it wrote](screenshots/cover_lg.png)
 
@@ -47,6 +49,22 @@ Settings: More → tinkerglass → Mods → Bookmark Recording, or the mod's pag
 
 Every setting applies at once; no restart is needed.
 
+### View Bookmarks
+
+The mod's page (More → tinkerglass → Mods → Bookmark Recording) starts with **View Bookmarks**. It opens a popup listing the bookmarks in `bookmarks.csv`, newest first:
+
+```plaintext
+12-22-26  DJI_1467.MOV  00:00:06        #12  21:49:26  air unit file began by 21:49:21
+12-22-26  Air unit only  00:00:05       #13  21:49:49  air unit file began by 21:49:44
+07-05-26  Test bookmark                 #1  19:24:18
+```
+
+Each row shows the date (MM-DD-YY), the goggles' file and the place in it. While only the air unit recorded, it shows "Air unit only" and the time into the recording. Up and down scroll, OK opens a bookmark's details (the full path and the air unit's file start), and Back returns to the console's Mods list, with Bookmark Recording selected: a mod's app closes the console when it starts, and tinkerglass cannot yet reopen it on the mod's own page. The dot is green for a bookmark in a recording, amber for a test bookmark, and grey when the file was not found. The list shows the newest 5000 bookmarks, from `bookmarks.csv` and then from any `bookmarks-old*.csv` set aside.
+
+If the CSV was edited by hand or saved again by a spreadsheet, the list still reads it. It handles a byte order mark, UTF-16, `;` or tab between cells, any line ends, a deleted header, Yes/TRUE/1 for yes, dates such as 12/22/2026, notes over several lines and damaged lines. Each line shows what it still holds and never hides the good ones.
+
+Playing a video from the bookmark is not possible yet: open the file in the goggles' album and seek to the time shown.
+
 ## The files
 
 `bookmarks.csv` opens in Excel, LibreOffice or Google Sheets. It has one row per bookmark. If it was written by an older version with other columns, it is renamed to `bookmarks-old.csv` (or `bookmarks-old-2.csv` and so on) and a new one is started; the numbers carry on.
@@ -78,7 +96,13 @@ date,time,utc_offset,number,goggles_recording,goggles_file,file_offset,bookmarke
 
 ## Finding the air unit's file
 
-The goggles cannot ask the O4 air unit for its file name. The air unit names each recording after the time it began, taken from the goggles' clock: `DJI_<yyyymmddhhmmss>_<nnnn>_D.MP4`. The goggles can see that the air unit is recording, but not the exact second it started, so the file name can't be worked out on the goggles. The bookmark says that the file began at or before the moment the mod saw the air unit recording (`airunit_began_by`): it is the air-unit file that starts at that time or a moment earlier.
+The goggles cannot ask the O4 air unit for its file name. The air unit names each recording after the time it began, by its own clock: `DJI_<yyyymmddhhmmss>_<nnnn>_D.MP4`. The bookmark says that the file began at or before the moment the mod saw the air unit recording (`airunit_began_by`): it is the newest air-unit file named at or before that time.
+
+What a Goggles 3 with an O4 Pro showed (18 bookmarks over four flying sessions, both cards compared):
+
+*   **The air unit's clock runs a few seconds behind the goggles'.** The difference was 0–1 s in two power-ons and 5–7 s in the others, the same for every recording in a power-on. So a file's name is usually 0–8 s before `airunit_began_by`, and there is no single offset to add.
+*   **The recordings start and stop together.** When both record, the air unit's file is as long as the goggles' (within 0.3 s), so the place in the air unit's file is the goggles' `file_offset`. When only the air unit records, it is `bookmarked_at`.
+*   **The numbers are independent.** The air unit's `_nnnn` counts its own recordings, one a recording, and has no link to the goggles' `DJI_nnnn`.
 
 To find the exact file and the place in it for every bookmark, including those made while only the air unit recorded, use the script in this repository:
 
@@ -86,12 +110,13 @@ To find the exact file and the place in it for every bookmark, including those m
 python tools/match_airunit.py bookmarks.csv E:\      # the air unit's card, or a folder of its files
 ```
 
-It writes `bookmarks_airunit.csv` with two added columns:
+It writes `bookmarks_airunit.csv` with added columns:
 
-*   `airunit_file`: the air-unit file that was recording at that moment,
-*   `airunit_offset`: the place in that file.
+*   `airunit_file`: the air-unit file that was recording at that moment ("not recording" when the bookmark says the air unit was not),
+*   `airunit_offset`: the place in that file, the time into the recording the goggles measured,
+*   `airunit_clock_behind`: how many seconds the air unit's clock was behind the goggles' then.
 
-`--clock-offset S` corrects a clock difference of S seconds. With `ffprobe` installed, the script also reports bookmarks that fall after the end of a file. File names it can't parse are listed, so please report any that appear.
+On the cards above it found the right file and place for all 15 bookmarks made while the air unit recorded. `--clock-offset S` adds S seconds to the bookmarks' times, should the air unit's clock ever run ahead. With `ffprobe` installed, the script also reports bookmarks that fall after the end of a file. File names it can't parse are listed, so please report any that appear.
 
 ## Known limits
 
@@ -126,6 +151,8 @@ The mod is a preload library in `dji_glasses`. It hooks nothing, and it starts a
     *   **Double beep**: plays through `BuzzerManager::playBack`, which passes through the Sounds mod's volume and Off,
     *   the card ([card.h](card.h)): writes core.display's overlay frames in the theme's colors, with text pre-rendered from tinkerglass' Atkinson Hyperlegible font ([assets/gen\_assets.py](assets/gen_assets.py)),
     *   the green dot: one small overlay frame through the same overlay, with the dot and the word "Bookmark" beside it (`assets/label.bmf`, Atkinson Hyperlegible Bold with capitals 14 px tall, just under the 15 px digits of DJI's recording clock), white on a dark outline like that clock. It is placed by contract.json `bm_dot`, and drawn without the word if the word would not fit.
+
+**View Bookmarks** (`viewer.c`, [bmlist.h](bmlist.h)): a separate program the console starts from the mod's page. It never holds a CSV in memory: one pass through a 16 KiB buffer notes where each bookmark starts (8 bytes apiece), and only the rows around the selection (32 of them) are read again from the card and formatted as you scroll. It finds the columns by name (so older files still show) and draws the list in a popup with tinkerglass' UI toolkit. It only reads the card. On Back it closes its popup and asks core.menu to start the console again (a launch request, as the Analog mod makes).
 
 All paths, symbol names and timings are in [contract.json](contract.json). When a symbol, the buttons or the card are missing, the mod logs why and leaves that feature off. It never fails the session's health check. DJI's symbols are looked up again until found (every 5 s for the recorder, at each bookmark for the sounds), because on the N3 DJI's UI library can load after the mod starts; the recorder warning is logged after a minute without it.
 

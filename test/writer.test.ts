@@ -82,3 +82,14 @@ test("an empty CSV is not set aside", () => {
   assert.deepEqual(add(root, "no"), [["number 1"]]);
   assert.ok(!existsSync(join(root, "bookmarks-old.csv")));
 });
+
+test("a CSV saved again by a spreadsheet with a byte order mark is kept and appended to", () => {
+  const root = card();
+  add(root, "no", "no");
+  const csv = join(root, "bookmarks.csv");
+  writeFileSync(csv, "\uFEFF" + readFileSync(csv, "utf8"));
+  rmSync(join(root, "bookmarks.txt"));
+  assert.deepEqual(add(root, "no"), [["number 3"]], "the header is not counted as a row");
+  assert.ok(!existsSync(join(root, "bookmarks-old.csv")));
+  assert.equal(lines(root, "bookmarks.csv").length, 4);
+});

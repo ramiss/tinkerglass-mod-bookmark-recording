@@ -10,6 +10,7 @@
 #include "tg_ramiss_bookmark_recording_contract.h"
 #include "entry.h"
 #include "gesture.h"
+#include "sdcard.h"
 
 extern const tg_host *H;
 
@@ -34,8 +35,7 @@ void rec_step(const char *sd_root, int64_t now);
 /* The recordings at monotonic time `at`: e->rec, file, file_ms, elapsed_ms, start_known; e->air, air_tm */
 void rec_locate(const char *sd_root, int64_t at, int64_t now, bm_entry *e);
 
-/* sdcard.c: the mounted, writable card's root. 0 found. */
-int sd_find(char *root, size_t n);
+/* sdcard.c: the mounted, writable card's root (sdcard.h) */
 
 /* writer.c: append e to both files on the card, numbering it (e->number). 0, or -errno. */
 int writer_append(const char *root, bm_entry *e);

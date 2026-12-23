@@ -28,6 +28,13 @@
     "recording_min": 1,
     "recording_max": 2
   },
+  "bm_view": {
+    "$comment": "The View Bookmarks list (viewer.c): each CSV is read once through a read_bytes buffer, from its last scan_bytes, for where its bookmarks start; only the rows near the selection are read again and kept (cache_rows of them). The newest rows_max bookmarks are listed, newest first.",
+    "scan_bytes": 8388608,
+    "read_bytes": 16384,
+    "cache_rows": 32,
+    "rows_max": 5000
+  },
   "bm_input": {
     "$comment": "Button gestures: the longest gap between the presses of a double or triple press (and the longest such press), and how often the input devices are looked for again while one is missing.",
     "window_ms": 500,

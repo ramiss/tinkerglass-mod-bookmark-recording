@@ -20,6 +20,11 @@
 
 #include "bookmark.h"
 
+/* the UTF-8 byte order mark a spreadsheet may put first ("CSV UTF-8"): 3, else 0 */
+static size_t bom_len(const char *b, size_t n) {
+    return n >= 3 && !memcmp(b, "\xEF\xBB\xBF", 3) ? 3 : 0;
+}
+
 /* data rows of the CSV: its lines but the header */
 static int rows(const char *path) {
     const int fd = open(path, O_RDONLY | O_CLOEXEC);
@@ -29,7 +34,7 @@ static int rows(const char *path) {
     int first = 1, header = 0;
     ssize_t r;
     while (total < TG_BM_SD_COUNT_MAX && (r = read(fd, buf, sizeof buf)) > 0) {
-        if (first) { header = !strncmp(buf, "date,", 5); first = 0; }
+        if (first) { header = !strncmp(buf + bom_len(buf, (size_t)r), "date,", 5); first = 0; }
         for (ssize_t i = 0; i < r; i++) lines += buf[i] == '\n';
         total += r;
     }
@@ -60,17 +65,18 @@ static int last_number(const char *path) {
     return n > 0 && n < 1000000 ? (int)n : 0;
 }
 
-/* 1: the CSV holds something and its first line is not the current header */
+/* 1: the CSV holds something and its first line is not the current header (a byte order mark before it is fine) */
 static int stale_header(const char *path) {
     const int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return 0;
-    char buf[sizeof BM_CSV_HEADER];
+    char buf[sizeof BM_CSV_HEADER + 3];
     const ssize_t r = read(fd, buf, sizeof buf - 1);
     close(fd);
     if (r <= 0) return 0;
     buf[r] = 0;
+    const char *h = buf + bom_len(buf, (size_t)r);
     const size_t want = strcspn(BM_CSV_HEADER, "\r\n");
-    return strncmp(buf, BM_CSV_HEADER, want) || (buf[want] != '\r' && buf[want] != '\n');
+    return strncmp(h, BM_CSV_HEADER, want) || (h[want] != '\r' && h[want] != '\n');
 }
 
 /* renames an older CSV to the first free bookmarks-old.csv, bookmarks-old-2.csv, ... */

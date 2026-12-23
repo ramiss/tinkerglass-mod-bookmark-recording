@@ -3,12 +3,18 @@
 
     python match_airunit.py <bookmarks.csv> <air unit card or folder> [-o out.csv] [--clock-offset S]
 
-The O4 air unit names a recording after the time it began, by the clock the goggles gave it:
+The O4 air unit names a recording after the time it began, by its own clock:
 DJI_<YYYYMMDDhhmmss>_<nnnn>_D.MP4 (folder, number and suffix vary with its settings). For each
 bookmark this picks the newest air-unit file that began at or before the bookmark and adds its
 name and the bookmark's place in it, so no sequence number has to be guessed. With ffprobe on
 the PATH, a place past the end of that file is reported as "not in a file" (the air unit was
 not recording then).
+
+The air unit's clock is not the goggles': on an O4 Pro with Goggles 3 it ran 0 to 7 s behind,
+the same for a whole power-on, and the two recordings start and stop together (their lengths
+agree within 0.3 s). So the place in the file is the mod's own bookmarked_at (the time into the
+recording, measured on the goggles) and not the bookmark's time less the file's name, which
+would be off by the clock difference; airunit_clock_behind shows that difference.
 
 --clock-offset adds S seconds to the bookmarks' times first, should the air unit's clock differ.
 Writes <bookmarks>_airunit.csv unless -o is given. Names that carry no time are listed, so new
@@ -57,6 +63,15 @@ def duration(path: Path):
         return None
 
 
+def seconds(text: str):
+    """"00:01:28" -> 88.0; None when it is no time"""
+    parts = text.strip().split(":")
+    try:
+        return float(sum(int(p) * 60 ** i for i, p in enumerate(reversed(parts)))) if len(parts) in (2, 3) else None
+    except ValueError:
+        return None
+
+
 def hms(seconds: float) -> str:
     s = int(seconds)
     return f"{s // 3600:02d}:{s // 60 % 60:02d}:{s % 60:02d}"
@@ -79,28 +94,35 @@ def main() -> int:
         rows = list(csv.DictReader(f))
     out = args.out or args.bookmarks.with_name(args.bookmarks.stem + "_airunit.csv")
     fields = list(rows[0].keys()) if rows else []
-    fields += [k for k in ("airunit_file", "airunit_offset") if k not in fields]
+    fields += [k for k in ("airunit_file", "airunit_offset", "airunit_clock_behind") if k not in fields]
     matched = 0
     for row in rows:
+        row["airunit_file"], row["airunit_offset"], row["airunit_clock_behind"] = "", "", ""
         try:
             at = datetime.strptime(f"{row['date']} {row['time']}", "%Y-%m-%d %H:%M:%S") + timedelta(seconds=args.clock_offset)
         except (KeyError, ValueError):
-            row["airunit_file"], row["airunit_offset"] = "", ""
+            continue
+        if (row.get("airunit_recording") or "").strip().lower() == "no":
+            row["airunit_file"] = "not recording"
             continue
         began = [f for f in files if f[0] <= at]
         if not began:
-            row["airunit_file"], row["airunit_offset"] = "not in a file", ""
+            row["airunit_file"] = "not in a file"
             continue
         start, path = began[-1]
-        offset = (at - start).total_seconds()
+        by_name = (at - start).total_seconds()
+        into = seconds(row.get("bookmarked_at") or row.get("recording_elapsed") or "")
+        offset = into if into is not None and into <= by_name + 1 else by_name
         if path not in durations:
             durations[path] = duration(path)
         length = durations[path]
         if length is not None and offset > length + 1:
-            row["airunit_file"], row["airunit_offset"] = "not in a file", ""
+            row["airunit_file"] = "not in a file"
             continue
         row["airunit_file"] = path.relative_to(args.air).as_posix()
         row["airunit_offset"] = hms(offset)
+        if offset != by_name:
+            row["airunit_clock_behind"] = f"{by_name - offset:.0f}"
         matched += 1
     with out.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields, lineterminator="\r\n")

@@ -2,7 +2,8 @@
  * sdcard — the card's root: a writable mount at one of the contract's roots (the Goggles 3's is
  * DJI's /mnt/media_rw/sdcard0), else the first writable FAT/exFAT mount under the contract's
  * prefixes (for the N3, whose path is not known yet). Read from /proc/mounts each time: the card
- * may be taken out, or lent to a PC over USB, at any moment.
+ * may be taken out, or lent to a PC over USB, at any moment. Used by the preload and the viewer
+ * program, so it needs nothing of the preload's.
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -14,7 +15,8 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "bookmark.h"
+#include "sdcard.h"
+#include "tg_ramiss_bookmark_recording_contract.h"
 
 /* /proc/mounts escapes a space in a path as \040 */
 static void unescape(char *s) {

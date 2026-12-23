@@ -2,10 +2,10 @@
   "schema": 3,
   "id": "ramiss_bookmark_recording",
   "name": "Bookmark Recording",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "sdk": "^1.6.0",
-  "summary": "Just did a sweet trick? Hold the back button to bookmark the file name and timestamp of the current flight recording for easy retrieval later.",
-  "description": "Mark a moment while you fly, find it after: hold Back for 2 seconds (or another gesture of your choice) and the mod writes a bookmark to bookmarks.csv and bookmarks.txt at the root of the goggles' SD card: the date and time, the goggles' recording (DCIM/100MEDIA/DJI_0042.MOV) and the place in it (03:25), the time since the recording began, whether the O4 air unit records and the time by which its file had begun. It works when the goggles record, when only the air unit records, or both. A double beep (or a click) and a small green dot beside DJI's REC dot confirm it, or a short card when nothing records. Bookmarks are numbered, and with nothing recording they are saved as tests. tools/match_airunit.py in the repository matches them to the air unit's files on a PC.",
+  "summary": "Just did a sweet trick? Hold the back button to bookmark the file name and timestamp of the current flight recording for easy retrieval later. Bookmark txt and csv files are saved on the root of your goggles SDCard.",
+  "description": "Mark a moment while you fly, find it after: hold Back for 2 seconds (or another gesture of your choice) and the mod writes a bookmark to bookmarks.csv and bookmarks.txt at the root of the goggles' SD card: the date and time, the goggles' recording (DCIM/100MEDIA/DJI_0042.MOV) and the place in it (03:25), the time since the recording began, whether the O4 air unit records and the time by which its file had begun. It works when the goggles record, when only the air unit records, or both. A double beep (or a click) and a small green dot beside DJI's REC dot confirm it, or a short card when nothing records. Bookmarks are numbered, and with nothing recording they are saved as tests. View Bookmarks, on the mod's page in the console, lists them on the goggles, newest first. tools/match_airunit.py in the repository matches them to the air unit's files on a PC.",
   "authors": [{ "name": "RichardFPV", "github": "https://github.com/ramiss" }],
   "license": "AGPL-3.0-or-later",
   "links": {
@@ -21,15 +21,29 @@
     "reads the goggles' buttons beside the stock UI (takes none of them away)",
     "reads DJI's recorder state, the names of its recordings in DCIM, and whether the air unit records",
     "writes bookmarks.csv and bookmarks.txt at the root of the SD card",
-    "plays a click or a beep through DJI's buzzer and shows a short card or a small dot on the screen"
+    "plays a click or a beep through DJI's buzzer and shows a short card or a small dot on the screen",
+    "View Bookmarks (on its page in the console) lists the bookmarks on the SD card in a popup"
   ],
   "assets": ["assets/*.bmf"],
   "build": {
     "preload": {
       "src": ["bookmark.c", "input.c", "rec.c", "sdcard.c", "writer.c", "feedback.c"],
       "libs": ["m", "dl"]
+    },
+    "bins": {
+      "bookmarks": { "src": ["viewer.c", "sdcard.c"], "use": ["ui"] }
     }
   },
+  "menu": [
+    {
+      "label": "View Bookmarks",
+      "subtitle": "The bookmarks on the SD card, newest first",
+      "run": "bookmarks",
+      "kind": "app",
+      "page_label": "View Bookmarks",
+      "priority": 100
+    }
+  ],
   "config": {
     "enabled": {
       "type": "bool",
@@ -44,7 +58,7 @@
       "default": "Hold Back",
       "options": ["Hold Back", "Double Back", "Triple Back", "Single Back", "Hold OK", "Hold Back + OK", "Hold joystick up", "Hold joystick down", "Hold joystick right"],
       "live": true,
-      "help": "What makes a bookmark on the flight screen. It never counts in DJI's menus, panels or dialogs, or while an app owns the screen. DJI's UI still gets the press, and another mod may use the same gesture: pick one that does nothing else for you. Joystick left is the tinkerglass console's."
+      "help": "Button that activates the bookmark. Doesn't work while in menus, panels or dialogs, or while an app owns the screen. Preferably pick a gesture that does nothing during flight."
     },
     "hold_ms": {
       "type": "int",
@@ -56,7 +70,7 @@
       "unit": "ms",
       "live": true,
       "when": { "gesture": ["Hold Back", "Hold OK", "Hold Back + OK", "Hold joystick up", "Hold joystick down", "Hold joystick right"] },
-      "help": "How long to hold. The bookmark keeps the moment the press began."
+      "help": "How long to hold the button. The bookmark triggers the moment the press began."
     },
     "when_idle": {
       "type": "bool",
@@ -79,7 +93,7 @@
       "default": "Green dot",
       "options": ["Green dot", "Card", "Card when not recording", "Off"],
       "live": true,
-      "help": "Green dot: while the goggles or the air unit record, a small dot and the word Bookmark flash just above DJI's red REC dot and clock (amber: saved without a file to point to; red: \"Not saved\"); when nothing records, the card. Card: a card for 1.5 s (a test bookmark's for 3 s) with the bookmark's number, file and place. Card when not recording: nothing while anything records. Anything on screen is captured in the Goggles recording. Not shown while another mod's overlay is on the screen (e.g. Analog's reception HUD)."
+      "help": "Green dot: a small dot and the word Bookmark flash just above DJI's red REC dot and clock (amber: \"test bookmark\"; red: \"Not saved\"). Card: a larger card popup with the bookmark's number, file and place. Card when not recording: nothing while anything records. Note: Everything on screen is captured in the Goggles recording, so choose wisely. Not shown while another mod's overlay is on the screen (e.g. Analog's reception HUD)."
     },
     "flash_pos": {
       "type": "enum",
