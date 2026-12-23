@@ -2,7 +2,7 @@
 
 A [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) mod for the DJI Goggles 3 by RichardFPV.
 
-If you're like a lot of pilots, you auto record on every arm, do something cool and then spend the evening searching through the recordings for that moment.
+If you're like a lot of pilots, you auto record on every arm, do something cool, and then spend the evening searching through the recordings for that moment.
 
 Well search no more. This mod allows you to press a quick button combo of your choice (long press back by default) and an entry will be added to a text and csv file on the root of your goggles 3 SDCard.  The entry will include the currently recording file name on the goggles, along with the date, time and recording timestamp (in seconds).  Because the goggles do not know the exact recording start time on the air unit, and because the air unit file name is made up of that start time, a best guess of “at or before xx:xx:xx” is listed to help you find the file.
 
