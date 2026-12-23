@@ -28,7 +28,7 @@ The dot is green when saved, amber when saved with nothing in a video to point t
 | Card | Ribbon | When |
 | --- | --- | --- |
 | Bookmark saved · `#3 DJI_0042.MOV 03:25` | teal (the theme's accent) | saved, pointing into the goggles' recording |
-| Bookmark saved · `#6 air unit recording` | teal | saved while only the air unit records: find its file with [match\_airunit.py](#finding-the-air-units-file) |
+| Bookmark saved · `#6 air unit recording 01:28` | teal | saved while only the air unit records: find its file with [match\_airunit.py](#finding-the-air-units-file) |
 | Test bookmark · `#4 not recording: no video to mark` | amber | saved, but neither the goggles nor the air unit were recording: a test. Shown for 3 s, twice as long as the others |
 | Bookmark saved · `#5 recording state unknown` | amber | saved, but DJI's recorder or its file was not found |
 | Bookmark not saved · `No SD card` | red | nothing was written |
@@ -55,7 +55,7 @@ Every setting applies at once; no restart is needed.
 date,time,utc_offset,number,goggles_recording,goggles_file,file_offset,bookmarked_at,airunit_recording,airunit_began_by,note
 2026-12-22,14:03:17,+01:00,3,yes,DCIM/100MEDIA/DJI_0042.MOV,00:03:25,00:03:25,yes,2026-12-22 13:59:52,
 2026-12-22,14:20:02,+01:00,4,no,,,,no,,nothing recording
-2026-12-22,14:31:40,+01:00,5,no,,,,yes,2026-12-22 14:30:12,only the air unit recording
+2026-12-22,14:31:40,+01:00,5,no,,,00:01:28,yes,2026-12-22 14:30:12,only the air unit recording
 ```
 
 `bookmarks.txt` has the same bookmarks, one readable line each:
@@ -63,11 +63,11 @@ date,time,utc_offset,number,goggles_recording,goggles_file,file_offset,bookmarke
 ```plaintext
 2026-12-22 14:03:17  #3  DJI_0042.MOV @ 00:03:25  (recording 00:03:25; air unit file began at or before 13:59:52)
 2026-12-22 14:20:02  #4  goggles not recording; air unit not recording
-2026-12-22 14:31:40  #5  goggles not recording; air unit file began at or before 14:30:12
+2026-12-22 14:31:40  #5  (goggles not recording) (recording @ 00:01:28; air unit file began at or before 14:30:12)
 ```
 
 *   **Which moment is bookmarked.** The time is when the press _began_, not when the hold ended. Of course you're also likely to enable the bookmark after your cool trick, so just know your bookmark is at the end of what you are looking for.
-*   **Split recordings.** DJI splits a long recording into several files. `file_offset` is the place in the named file, and `bookmarked_at` is the bookmark's time since the whole recording began.
+*   **Split recordings.** DJI splits a long recording into several files. `file_offset` is the place in the named file, and `bookmarked_at` is the bookmark's time since the whole recording began. When only the air unit records, `bookmarked_at` is the time since the mod first saw it recording, so its place in the air unit's file is that or a moment more.
 *   **Accuracy.** Offsets are counted from when the mod saw the recording start, so expect them to be within about a second.
 *   `**airunit_recording**` **column.** Whether the air unit was recording, as DJI's goggles software knows it (`unknown` if the mod can't read that on this firmware).
 *   `**airunit_began_by**` **column.** When the mod first saw the air unit recording. Its file began then or a moment earlier (see below). Without the air unit's state, the goggles' own start stands in.

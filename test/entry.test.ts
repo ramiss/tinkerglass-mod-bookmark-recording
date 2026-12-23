@@ -23,11 +23,11 @@ function run(...cmds: (string | number)[][]): string[][] {
   return out.split("--\n").slice(0, -1).map((b) => b.split("\n").filter(Boolean));
 }
 
-type Entry = { rec: string; file?: string; fileMs?: number; elapsedMs?: number; known?: boolean; n?: number; at?: string; gmtoff?: number; began?: string; air?: string };
+type Entry = { rec: string; file?: string; fileMs?: number; elapsedMs?: number; known?: boolean; n?: number; at?: string; gmtoff?: number; began?: string; air?: string; airMs?: number };
 /** { csv, text, card } of one bookmark */
 function entry(e: Entry) {
   const [lines] = run(["entry", e.rec, e.file ?? "", e.fileMs ?? -1, e.elapsedMs ?? -1, e.known === false ? 0 : 1, e.n ?? 1,
-    e.at ?? "2026-12-22 14:03:17", e.gmtoff ?? 0, e.began ?? "", e.air ?? "unknown"]);
+    e.at ?? "2026-12-22 14:03:17", e.gmtoff ?? 0, e.began ?? "", e.air ?? "unknown", e.airMs ?? -1]);
   const get = (tag: string) => lines.find((l) => l.startsWith(tag + " "))!.slice(tag.length + 1);
   return { csv: get("csv"), text: get("text"), card: get("card"), title: get("title") };
 }
@@ -52,11 +52,11 @@ test("only the goggles recording: the air unit says so", () => {
   assert.equal(e.title, "Bookmark saved|points");
 });
 
-test("only the air unit recording: a real bookmark, with when its file began by", () => {
-  const e = entry({ rec: "no", n: 6, at: "2026-12-22 18:20:31", gmtoff: -5 * 3600, began: "2026-12-22 18:20:03", air: "yes" });
-  assert.equal(e.csv, "2026-12-22,18:20:31,-05:00,6,no,,,,yes,2026-12-22 18:20:03,only the air unit recording\\r\\n");
-  assert.equal(e.text, "2026-12-22 18:20:31  #6  goggles not recording; air unit file began at or before 18:20:03\\r\\n");
-  assert.equal(e.card, "#6  air unit recording");
+test("only the air unit recording: a real bookmark, the time into its recording and when its file began by", () => {
+  const e = entry({ rec: "no", n: 6, at: "2026-12-22 18:20:31", gmtoff: -5 * 3600, began: "2026-12-22 18:20:03", air: "yes", airMs: 28_400 });
+  assert.equal(e.csv, "2026-12-22,18:20:31,-05:00,6,no,,,00:00:28,yes,2026-12-22 18:20:03,only the air unit recording\\r\\n");
+  assert.equal(e.text, "2026-12-22 18:20:31  #6  (goggles not recording) (recording @ 00:00:28; air unit file began at or before 18:20:03)\\r\\n");
+  assert.equal(e.card, "#6  air unit recording  00:28");
   assert.equal(e.title, "Bookmark saved|points");
 });
 

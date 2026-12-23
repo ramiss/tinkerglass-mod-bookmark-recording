@@ -181,6 +181,7 @@ static time_t wall_of(int64_t t, int64_t now, int down) {
 }
 
 void rec_locate(const char *sd_root, int64_t at, int64_t now, bm_entry *e) {
+    e->air_elapsed_ms = -1;
     g_next_scan = 0;                         /* a fresh look: the file may have just appeared */
     rec_step(sd_root, now);
     /* The air unit: recording at the press, or stopped while the gesture was held. Its file began
@@ -194,6 +195,7 @@ void rec_locate(const char *sd_root, int64_t at, int64_t now, bm_entry *e) {
         }
         localtime_r(&g_air_began, &e->air_tm);
         e->air_have_start = 1;
+        e->air_elapsed_ms = at > g_air_start ? at - g_air_start : 0;
     }
     if (!g_instance || !*g_instance) { e->rec = BM_REC_UNKNOWN; return; }
     const char *name;

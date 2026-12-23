@@ -35,6 +35,7 @@ int main(void) {
             gmtime_r(&t, &e.tm);
             e.rec = !strcmp(rec, "yes") ? BM_REC_YES : BM_REC_NO;
             e.air = BM_REC_UNKNOWN;
+            e.air_elapsed_ms = -1;
             if (e.rec == BM_REC_YES) {
                 snprintf(e.file, sizeof e.file, "DCIM/100MEDIA/DJI_0042.MOV");
                 e.file_ms = e.elapsed_ms = 205000;

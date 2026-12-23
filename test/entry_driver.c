@@ -1,7 +1,7 @@
 /* Host driver for entry.h and recseg.h. stdin, one tab-separated command per line:
  *   entry <rec yes|no|unknown> <file> <file_ms> <elapsed_ms> <start_known 0|1> <number>
  *         <local "YYYY-mm-dd HH:MM:SS"> <gmtoff s> [<air unit's file began by, local>]
- *         [<air unit yes|no|unknown, default unknown>]
+ *         [<air unit yes|no|unknown, default unknown>] [<ms since the air unit began, default -1>]
  *                                     four lines: "csv <row>", "text <line>", "card <line>",
  *                                     "title <card title>|points" (or "|no video")
  *                                     (CRLF shown as \r\n)
@@ -40,8 +40,8 @@ int main(void) {
     memset(&rs, 0, sizeof rs);
     while (fgets(line, sizeof line, stdin)) {
         line[strcspn(line, "\n")] = 0;
-        char *f[11] = { line };
-        for (int i = 1; i < 11 && f[i - 1]; i++) {
+        char *f[12] = { line };
+        for (int i = 1; i < 12 && f[i - 1]; i++) {
             char *t = strchr(f[i - 1], '\t');
             if (t) { *t = 0; f[i] = t + 1; }
         }
@@ -57,6 +57,7 @@ int main(void) {
             local(f[7], &e.tm);
             e.gmtoff = atol(f[8]);
             if (f[9] && f[9][0]) { local(f[9], &e.air_tm); e.air_have_start = 1; }
+            e.air_elapsed_ms = f[11] && f[11][0] ? atoll(f[11]) : -1;
             e.air = f[10] && !strcmp(f[10], "yes") ? BM_REC_YES : f[10] && !strcmp(f[10], "no") ? BM_REC_NO : BM_REC_UNKNOWN;
             char out[1024];
             bm_csv_row(&e, out, sizeof out);

@@ -25,6 +25,7 @@ typedef struct {
     int start_known;         /* 0: the recording ran before the mod started, the times are lower bounds */
     int air;                 /* BM_REC_*: the O4 air unit recording, by DJI's camera status */
     int air_have_start;      /* air_tm is set */
+    int64_t air_elapsed_ms;  /* since the air unit was first seen recording; -1 unknown */
     struct tm air_tm;        /* local time by which the air unit's file had begun */
 } bm_entry;
 
@@ -107,7 +108,8 @@ static inline int bm_csv_row(const bm_entry *e, char *out, size_t n) {
     bm_utc_offset(e->gmtoff, off, sizeof off);
     const int rec = e->rec == BM_REC_YES;
     bm_hms(rec && e->file[0] ? e->file_ms : -1, fo, sizeof fo);
-    bm_hms(rec ? e->elapsed_ms : -1, el, sizeof el);
+    /* the time into the recording: the goggles', else (only the air unit recording) the air unit's */
+    bm_hms(rec ? e->elapsed_ms : e->air == BM_REC_YES ? e->air_elapsed_ms : -1, el, sizeof el);
     bm_air_began_by(e, "%Y-%m-%d %H:%M:%S", air, sizeof air);
     bm_csv_field(file, sizeof file, rec ? e->file : "");
     bm_csv_field(note, sizeof note, bm_note(e));
@@ -129,6 +131,10 @@ static inline int bm_text_line(const bm_entry *e, char *out, size_t n) {
     char when[32], fo[32], el[32], air[64];
     strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &e->tm);
     bm_air_text(e, air, sizeof air);
+    if (e->rec == BM_REC_NO && e->air == BM_REC_YES && e->air_elapsed_ms >= 0) {
+        bm_hms(e->air_elapsed_ms, el, sizeof el);
+        return snprintf(out, n, "%s  #%d  (goggles not recording) (recording @ %s%s)\r\n", when, e->number, el, air);
+    }
     if (e->rec != BM_REC_YES || !e->file[0]) {
         const char *why = e->rec == BM_REC_YES ? "goggles recording, file not found"
                         : e->rec == BM_REC_NO ? "goggles not recording" : "goggles' recording state unknown";
@@ -147,6 +153,10 @@ static inline void bm_card_line(const bm_entry *e, char *out, size_t n) {
         char t[32];
         bm_short_time(e->file_ms, t, sizeof t);
         snprintf(out, n, "#%d  %s  %s", e->number, bm_basename(e->file), t);
+    } else if (e->rec == BM_REC_NO && e->air == BM_REC_YES && e->air_elapsed_ms >= 0) {
+        char t[32];
+        bm_short_time(e->air_elapsed_ms, t, sizeof t);
+        snprintf(out, n, "#%d  air unit recording  %s", e->number, t);
     } else
         snprintf(out, n, "#%d  %s", e->number, e->air == BM_REC_YES ? "air unit recording"
                  : e->rec == BM_REC_YES ? "file not found"
