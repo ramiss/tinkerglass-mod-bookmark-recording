@@ -4,8 +4,8 @@
   "name": "Bookmark Recording",
   "version": "0.2.0",
   "sdk": "^1.6.0",
-  "summary": "Just did a sweet trick? Hold the back button to bookmark the file name and timestamp of the current flight recording for easy retrieval later. Bookmark txt and csv files are saved on the root of your goggles SDCard.",
-  "description": "Mark a moment while you fly, find it after: hold Back for 2 seconds (or another gesture of your choice) and the mod writes a bookmark to bookmarks.csv and bookmarks.txt at the root of the goggles' SD card: the date and time, the goggles' recording (DCIM/100MEDIA/DJI_0042.MOV) and the place in it (03:25), the time since the recording began, whether the O4 air unit records and the time by which its file had begun. It works when the goggles record, when only the air unit records, or both. A double beep (or a click) and a small green dot beside DJI's REC dot confirm it, or a short card when nothing records. Bookmarks are numbered, and with nothing recording they are saved as tests. View Bookmarks, on the mod's page in the console, lists them on the goggles, newest first. tools/match_airunit.py in the repository matches them to the air unit's files on a PC.",
+  "summary": "Just did a sweet trick? Hold the back button (or gesture of your choice) to bookmark the file name and timestamp of the current flight recording for easy retrieval later. Bookmark txt and csv files are saved on the root of your goggles SDCard, and view the list within the goggles.",
+  "description": "Mark a moment while you fly, find it after: hold Back for 2 seconds (or another gesture of your choice) and the mod appends an entry to bookmarks.csv and bookmarks.txt at the root of the goggles' SD card. The entry includes the date and time, the goggles filename, and the recording timestamp in mins:sec. Works with only air unit or goggles or both recording. A double beep (if you like) and a small notification above the DJI's REC dot confirms the bookmark. View Bookmarks, and their data, on the mod's page in the console.",
   "authors": [{ "name": "RichardFPV", "github": "https://github.com/ramiss" }],
   "license": "AGPL-3.0-or-later",
   "links": {
