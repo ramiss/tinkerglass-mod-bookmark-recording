@@ -1,0 +1,52 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  # Host tests and the static compatibility check, run from a tinkerglass checkout at the same
+  # platform commit the build uses, with this mod in mods-external/ (the tests import its helpers).
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: tinkerglass-org/tinkerglass
+          ref: 63d0d18d4b74dd62e8d30a77ecb0de7f078c8d91
+          path: platform
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: platform/mods-external/ramiss_bookmark_recording
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: platform/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: platform
+      - name: Host tests
+        working-directory: platform
+        run: pnpm exec tsx --test --test-force-exit --import=./host/leftovers.ts "mods-external/ramiss_bookmark_recording/test/*.test.ts"
+      - name: Compatibility check (Goggles 3)
+        working-directory: platform
+        run: pnpm tg dev check --dir=mods-external/ramiss_bookmark_recording --target g3 --strict
+  build:
+    if: github.ref_type != 'tag'
+    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-build.yaml@63d0d18d4b74dd62e8d30a77ecb0de7f078c8d91
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-release.yml@63d0d18d4b74dd62e8d30a77ecb0de7f078c8d91

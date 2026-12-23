@@ -1,0 +1,100 @@
+{
+  "schema": 3,
+  "id": "ramiss_bookmark_recording",
+  "name": "Bookmark Recording",
+  "version": "0.1.0",
+  "sdk": "^1.6.0",
+  "summary": "Hold Back to bookmark the moment: the date, time, recording and place in it go to a file on the SD card.",
+  "description": "Mark a moment while you fly, find it after: hold Back for 2 seconds (or another gesture of your choice) and the mod writes a bookmark to bookmarks.csv and bookmarks.txt at the root of the goggles' SD card: the date and time, the goggles' recording (DCIM/100MEDIA/DJI_0042.MOV) and the place in it (03:25), the time since the recording began, and the time by which the O4 air unit's file had begun. A double beep (or a click) and a small green dot beside DJI's REC dot confirm it, or a short card when not recording. Bookmarks are numbered and also work while the goggles do not record. tools/match_airunit.py in the repository matches them to the air unit's files on a PC.",
+  "authors": [{ "name": "RichardFPV", "github": "https://github.com/ramiss" }],
+  "license": "AGPL-3.0-or-later",
+  "links": {
+    "source": "https://github.com/ramiss/tinkerglass-mod-bookmark-recording",
+    "issues": "https://github.com/ramiss/tinkerglass-mod-bookmark-recording/issues"
+  },
+  "platforms": { "zv902": "1.0.1600" },
+  "requires": { "core.display": "^1.1.0" },
+  "maturity": "alpha",
+  "images": ["screenshots/cover_sm.png"],
+  "default": false,
+  "capabilities": [
+    "reads the goggles' buttons beside the stock UI (takes none of them away)",
+    "reads DJI's recorder state and the names of its recordings in DCIM",
+    "writes bookmarks.csv and bookmarks.txt at the root of the SD card",
+    "plays a click or a beep through DJI's buzzer and shows a short card or a small dot on the screen"
+  ],
+  "assets": ["assets/*.bmf"],
+  "build": {
+    "preload": {
+      "src": ["bookmark.c", "input.c", "rec.c", "sdcard.c", "writer.c", "feedback.c"],
+      "libs": ["m", "dl"]
+    }
+  },
+  "config": {
+    "enabled": {
+      "type": "bool",
+      "label": "Bookmarks",
+      "default": true,
+      "live": true,
+      "help": "Off: the gesture does nothing."
+    },
+    "gesture": {
+      "type": "enum",
+      "label": "Gesture",
+      "default": "Hold Back",
+      "options": ["Hold Back", "Double Back", "Triple Back", "Single Back", "Hold OK", "Hold Back + OK", "Hold joystick up", "Hold joystick down", "Hold joystick right"],
+      "live": true,
+      "help": "What makes a bookmark on the flight screen. It never counts in DJI's menus, panels or dialogs, or while an app owns the screen. DJI's UI still gets the press, and another mod may use the same gesture: pick one that does nothing else for you. Joystick left is the tinkerglass console's."
+    },
+    "hold_ms": {
+      "type": "int",
+      "label": "Hold time",
+      "default": 2000,
+      "min": 1000,
+      "max": 5000,
+      "step": 250,
+      "unit": "ms",
+      "live": true,
+      "when": { "gesture": ["Hold Back", "Hold OK", "Hold Back + OK", "Hold joystick up", "Hold joystick down", "Hold joystick right"] },
+      "help": "How long to hold. The bookmark keeps the moment the press began."
+    },
+    "when_idle": {
+      "type": "bool",
+      "label": "Bookmark when not recording",
+      "default": true,
+      "live": true,
+      "help": "Also write the date and time while the goggles do not record, e.g. when only the air unit records."
+    },
+    "sound": {
+      "type": "enum",
+      "label": "Sound",
+      "default": "Double beep",
+      "options": ["Click", "Double beep", "Off"],
+      "live": true,
+      "help": "Click: DJI's select click, so the Sounds mod's choice and DJI's mute apply. Double beep: two short beeps, at the Sounds mod's volume. A failure sounds lower."
+    },
+    "message": {
+      "type": "enum",
+      "label": "On-screen message",
+      "default": "Green dot",
+      "options": ["Green dot", "Card", "Card when not recording", "Off"],
+      "live": true,
+      "help": "Green dot: while recording, a small dot and the word Bookmark flash just above DJI's red REC dot and clock (amber: saved without a file to point to; red: \"Not saved\"); when not recording, the card. Card: a card for 1.5 s (a test bookmark's for 3 s) with the bookmark's number, file and place. Card when not recording: nothing while recording. Anything on screen is captured in the Goggles recording. Not shown while another mod's overlay is on the screen (e.g. Analog's reception HUD)."
+    },
+    "flash_pos": {
+      "type": "enum",
+      "label": "Card position",
+      "default": "Top",
+      "options": ["Top", "Middle", "Bottom"],
+      "live": true,
+      "when": { "message": ["Green dot", "Card", "Card when not recording"] },
+      "help": "Where the card goes. The green dot always sits by DJI's REC dot."
+    }
+  },
+  "home": {
+    "glyph": "picture",
+    "idle": "Not loaded",
+    "hint": "Marks moments of a flight on the SD card"
+  },
+  "page": { "status": true }
+}

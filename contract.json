@@ -1,0 +1,64 @@
+{
+  "$comment": "Bookmark Recording's own values (tinkerglass docs/mods.md, \"A mod's own contract\"). `tg dev build` generates gen/tg_ramiss_bookmark_recording_contract.h from it.",
+  "bm_sd": {
+    "$comment": "The SD card: where DJI mounts it (the Goggles 3's from mods/analog/contract.json; the N3's is not known yet, so mounts under the prefixes with these file systems are found in /proc/mounts too), DJI's recordings folder, and our two files at its root. count_max: the most bytes of the CSV read to number the next bookmark. old: what a CSV with an older header is renamed to (old.csv, else old-2.csv and on, up to old_max), so a fresh CSV starts with the current columns; numbering continues from the text file's last bookmark.",
+    "roots": ["/mnt/media_rw/sdcard0", "/storage/sdcard0", "/mnt/sdcard"],
+    "mount_prefixes": ["/mnt/media_rw/", "/storage/"],
+    "fs_types": ["vfat", "exfat", "sdfat", "texfat"],
+    "dcim": "DCIM",
+    "csv": "bookmarks.csv",
+    "text": "bookmarks.txt",
+    "old": "bookmarks-old",
+    "old_max": 99,
+    "count_max": 4194304
+  },
+  "bm_rec": {
+    "$comment": "DJI's recorder (libapp_util.so's RecordManager, as mods/analog/record.c resolves it): the instance DJI made (never made by us) and its state getter. Its files: prefix and suffixes, any case, in DCIM's folders. The state is polled every poll_ms; while recording the newest file is looked for every scan_ms (a new name: DJI began the next part of a split recording).",
+    "sym_instance": "_ZN13RecordManager9mInstanceE",
+    "sym_state": "_ZN13RecordManager11getRecStateEv",
+    "prefix": "DJI_",
+    "suffixes": [".MOV", ".MP4"],
+    "poll_ms": 250,
+    "scan_ms": 1000
+  },
+  "bm_input": {
+    "$comment": "Button gestures: the longest gap between the presses of a double or triple press (and the longest such press), and how often the input devices are looked for again while one is missing.",
+    "window_ms": 500,
+    "rescan_ms": 2000
+  },
+  "bm_sound": {
+    "$comment": "Click asks DJI's buzzer_play for a stock UI sound by its WAV name (the Sounds mod, when installed, interposes it and plays its own set; DJI's mute applies). Double beep plays notes through BuzzerManager::playBack, like the Sounds mod's own patterns, so its volume and Off apply too. Notes: Hz, duty %, ms; the stock click is 2730 Hz at 8 %.",
+    "sym_play": "buzzer_play",
+    "sym_instance": "_ZN13BuzzerManager11getInstanceEv",
+    "sym_play_back": "_ZN13BuzzerManager8playBackEiii",
+    "click_wav": "2-ButtonAndSelectBox.wav",
+    "fail_wav": "4-Back.wav",
+    "beep_hz": 2730,
+    "beep_duty": 8,
+    "beep_ms": 50,
+    "beep_gap_ms": 70,
+    "fail_hz": 1600,
+    "fail_ms": 180
+  },
+  "bm_card": {
+    "$comment": "The on-screen card (core.display's overlay, tg_popup.h frames): shown for show_ms (a test bookmark's, made while not recording, for test_show_ms: it is read on the bench, not glanced at in flight), centered across the screen, top_y from the top or bottom_gap above the bottom (clear of DJI's readouts). The overlay is one writer's: its lock is tried lock_tries times lock_gap_ms apart (core.display holds it shared for a moment every 20 ms), and the card is skipped when another mod holds it. Fonts: assets made by assets/gen_assets.py.",
+    "show_ms": 1500,
+    "test_show_ms": 3000,
+    "top_y": 96,
+    "bottom_gap": 210,
+    "lock_tries": 6,
+    "lock_gap_ms": 25,
+    "title_font": "title.bmf",
+    "body_font": "body.bmf"
+  },
+  "bm_dot": {
+    "$comment": "The Green dot message: a dot of diameter d px, its center at (x, y) on the 1920 x 1080 screen, shown for show_ms through the same overlay as the card. DJI's own REC dot on the Goggles 3 (fw 01.00.1600) is 16 px, centered at (1600, 372), measured in a goggles recording; this one sits just above it. Beside it, label_font's word begins at label_x, where DJI's recording clock begins (1660, its digits 15 px tall); the word is dropped if it would not end edge_gap before the screen's edge. The N3's is not measured yet.",
+    "x": 1600,
+    "y": 344,
+    "d": 16,
+    "show_ms": 1500,
+    "label_x": 1660,
+    "label_font": "label.bmf",
+    "edge_gap": 24
+  }
+}

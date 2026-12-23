@@ -1,0 +1,69 @@
+{
+  // Goggles tasks: Terminal > Run Task (or Ctrl+Shift+P, "Tasks: Run Task"). Each one runs
+  // tools/goggles.ps1, which checks this PC, the goggles and GitHub first and asks Yes/No before
+  // anything changes on the goggles. The tinkerglass checkout is found beside this repository,
+  // or set TINKERGLASS_DIR.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Goggles: Upload (Try)",
+      "detail": "Temporary install in RAM: preview, Yes/No, push. A restart or \"End try\" undoes it.",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/goggles.ps1", "-Action", "Try"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Goggles: Upload (Install)",
+      "detail": "Persistent install on /vendor: ends a try, builds, previews, Yes/No, installs.",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/goggles.ps1", "-Action", "Install"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Goggles: End try",
+      "detail": "End the temporary install, then start tinkerglass again from /vendor (tg start). One Yes/No.",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/goggles.ps1", "-Action", "EndTry"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Goggles: Logs",
+      "detail": "Follow this mod's log on the goggles. End it with Ctrl+C (not the bin icon), so adb stops after.",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/goggles.ps1", "-Action", "Logs"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Goggles: Stop adb",
+      "detail": "Stop the adb server, e.g. after a task was ended with the bin icon, so the web app can connect.",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/goggles.ps1", "-Action", "StopAdb"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "focus": false, "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "GitHub: Publish release",
+      "detail": "Checks, then Yes/No: push main and wait for CI; Yes/No: tag v<mod.json version> so CI publishes and announces the release.",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/tools/release.ps1"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    }
+  ]
+}
